@@ -197,3 +197,7 @@ ALT-1573;DEC-157;Database-backed dynamic configuration;Identified during voting 
 ALT-1591;DEC-159;Adopt Proposal;Identified during voting cycle;Non-consensus choice
 ALT-1601;DEC-160;Keep Status Quo;Identified during voting cycle;Non-consensus choice
 ALT-1611;DEC-161;Increment minor version (0.10.0);Identified during voting cycle;Non-consensus choice
+ALT-1621;DEC-162;Option B: Implement Minimal Patches to v1.x (AUDIT Keyword only);Identified during voting cycle;Non-consensus choice
+ALT-1622;DEC-162;Option C: Status Quo;Identified during voting cycle;Non-consensus choice
+ALT-1631;DEC-163;Option B: Hybrid approach supporting slash commands as aliases, dual CLI/ReST interface, and retaining Team G with optional embedded critique;Identified during voting cycle;Non-consensus choice
+ALT-1632;DEC-163;Option C: Retain current keywords, primary CLI interface, and standalone Team G;Identified during voting cycle;Non-consensus choice

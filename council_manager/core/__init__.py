@@ -1,19 +1,38 @@
 """
-Core Orchestration Package.
+Core Governance Package.
 
-Exposes the primary agent registry, asynchronous task orchestrator, 
-prompter layers, and consensus verifiers.
+Exposes the agent registry, context compaction pipeline, gatekeeper
+middleware, and deterministic council service.
 """
 
-from council_manager.core.registry import agent_registry, AgentRegistry
-from council_manager.core.prompter import AgentPrompter, VoteResponse
-from council_manager.core.orchestrator import council_orchestrator, CouncilOrchestrator
+from council_manager.core.context_pipeline import (
+    BaseContextFilter,
+    ContextPipeline,
+    DecisionsFilter,
+    RoadmapFilter,
+    StandardsFilter,
+    TeamsFilter,
+)
+from council_manager.core.gatekeeper import (
+    GatekeeperMiddleware,
+    GatekeeperViolationError,
+    gatekeeper,
+)
+from council_manager.core.registry import AgentRegistry, agent_registry
+from council_manager.core.service import CouncilService, council_service
 
 __all__ = [
     "agent_registry",
     "AgentRegistry",
-    "AgentPrompter",
-    "VoteResponse",
-    "council_orchestrator",
-    "CouncilOrchestrator",
+    "BaseContextFilter",
+    "ContextPipeline",
+    "DecisionsFilter",
+    "RoadmapFilter",
+    "StandardsFilter",
+    "TeamsFilter",
+    "GatekeeperMiddleware",
+    "GatekeeperViolationError",
+    "gatekeeper",
+    "CouncilService",
+    "council_service",
 ]

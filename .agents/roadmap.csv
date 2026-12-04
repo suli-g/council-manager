@@ -51,3 +51,9 @@ phase;id;task;status;notes
 6;P6-12b;Automated Secret Obfuscation for Audits and Diffs;TODO;v0.9.21
 6;P6-13;Implement Council Job Request System;TODO;v0.9.22
 6;P6-14;Enforce Linnaean Nomenclature LLM Signatures;TODO;v0.9.23
+7;P7-01v2.0.0;Dedicated AUDIT: Keyword Flow (Lightweight non-voting audit execution);TODO;v2.0.0
+7;P7-02v2.0.0;Council LLM Request Optimization & Token Usage Safeguards;TODO;v2.0.0
+7;P7-03v2.0.0;Agent Prompt Directives & Straightforward Action Instructions;TODO;v2.0.0
+7;P7-04v2.0.0;Docker Container Isolation for Council Runtime & Worker Daemons;TODO;v2.0.0
+7;P7-05v2.0.0;Consolidated Planning Markdown Specification with Mermaid Requirements Diagram;TODO;v2.0.0
+7;P7-06v2.0.0;Migrate keywords to slash commands, ReST interface parity, and embedded contrarians;TODO;v2.0.0

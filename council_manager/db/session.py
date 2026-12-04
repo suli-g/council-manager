@@ -1,68 +1,67 @@
 """
 Database Session Lifecycle and Engine Connection Pool Manager.
 
-Provides factory session instances, executes migrations, registers 
-workspace SQLite databases dynamically, and enforces SQLite foreign key 
-integrity listeners.
+Routes each logical project_name to an isolated SQLite database under
+settings.resolved_database_dir/<project_name>/governance.db and enforces
+SQLite foreign-key and WAL mode pragmas.
 """
 
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Generator
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, Session
+from council_manager.config import settings, normalize_project_name
 from council_manager.db.models import Base
-from council_manager.config import settings
+
 
 class DatabaseManager:
     def __init__(self):
         self._engines = {}
         self._sessionmakers = {}
 
-    def get_db_path(self, workspace_dir: str | Path) -> Path:
-        from council_manager.config import get_workspace_slug
-        workspace_path = Path(workspace_dir).resolve()
-        db_dir = settings.resolved_database_dir / get_workspace_slug(workspace_path)
+    def get_db_path(self, project_name: str | Path) -> Path:
+        slug = normalize_project_name(project_name)
+        db_dir = settings.resolved_database_dir / slug
         db_dir.mkdir(parents=True, exist_ok=True)
         return db_dir / settings.db_file
 
-    def get_engine(self, workspace_dir: str | Path):
-        db_path = self.get_db_path(workspace_dir)
+    def get_engine(self, project_name: str | Path):
+        db_path = self.get_db_path(project_name)
         db_url = f"sqlite:///{db_path}"
-        
+
         if db_url not in self._engines:
-            # Create engine with check_same_thread=False for async safety
             engine = create_engine(db_url, connect_args={"check_same_thread": False})
 
-            # Register sqlite pragma event listener for connection
             @event.listens_for(engine, "connect")
             def set_sqlite_pragma(dbapi_connection, connection_record):
                 cursor = dbapi_connection.cursor()
                 cursor.execute("PRAGMA foreign_keys=ON")
-                cursor.execute("PRAGMA journal_mode=WAL")  # Enable WAL mode for concurrent write safety
+                cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.close()
 
-            # Initialize database schemas
             Base.metadata.create_all(engine)
-            
+
             self._engines[db_url] = engine
             self._sessionmakers[db_url] = sessionmaker(
-                bind=engine, 
-                autoflush=False, 
-                autocommit=False
+                bind=engine,
+                autoflush=False,
+                autocommit=False,
             )
-            
+
         return self._engines[db_url]
 
-    def get_session(self, workspace_dir: str | Path) -> Session:
-        """Get a raw Session instance for the target workspace."""
-        self.get_engine(workspace_dir)  # Ensure engine and tables are initialized
-        db_path = self.get_db_path(workspace_dir)
+    def get_session(self, project_name: str | Path) -> Session:
+        """Get a raw Session instance for the target project."""
+        self.get_engine(project_name)
+        db_path = self.get_db_path(project_name)
         db_url = f"sqlite:///{db_path}"
         return self._sessionmakers[db_url]()
 
-    def session_scope(self, workspace_dir: str | Path) -> Generator[Session, None, None]:
-        """Context manager for safe session handling."""
-        session = self.get_session(workspace_dir)
+    @contextmanager
+    def session_scope(self, project_name: str | Path) -> Generator[Session, None, None]:
+        """Context manager for safe transactional session handling."""
+        session = self.get_session(project_name)
         try:
             yield session
             session.commit()
@@ -72,6 +71,18 @@ class DatabaseManager:
         finally:
             session.close()
 
+    def list_projects(self) -> list[str]:
+        """Return sorted project folder names that contain a governance DB."""
+        root = settings.resolved_database_dir
+        if not root.exists():
+            return []
+        projects = [
+            entry.name
+            for entry in root.iterdir()
+            if entry.is_dir() and (entry / settings.db_file).exists()
+        ]
+        return sorted(projects)
+
     def close_all(self):
         """Dispose all engines and clear caches. Releases file locks on Windows."""
         for engine in self._engines.values():
@@ -79,5 +90,5 @@ class DatabaseManager:
         self._engines.clear()
         self._sessionmakers.clear()
 
-db_manager = DatabaseManager()
 
+db_manager = DatabaseManager()

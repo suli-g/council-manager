@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "council-manager": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "B:/projects/council_manager",
+        "run",
+        "council-manager-mcp"
+      ]
+    }
+  }
+}
