@@ -1,0 +1,4 @@
+{
+  "name": "council-manager",
+  "description": "Deterministic SQLite-backed council governance and content-generation standards via MCP, supporting single-agent default execution and optional multi-agent subagent deliberation."
+}

@@ -1,13 +1,13 @@
 """
 SQLAlchemy Relational Database Schemas and Object-Relational Models.
 
-Defines schemas for Projects, Proposals, Alternatives, Decisions,
-AuditLogs, RoadmapTasks, and BackgroundTasks.
+Defines schemas for Projects, Teams, Standards, Proposals, Alternatives,
+Decisions, AuditLogs, AuditDecisions, and RoadmapTasks.
 """
 
 from datetime import datetime, date, timezone
 from typing import List, Dict, Any
-from sqlalchemy import String, Integer, Float, DateTime, Date, ForeignKey, JSON
+from sqlalchemy import Boolean, String, Integer, Float, DateTime, Date, ForeignKey, JSON
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -24,6 +24,9 @@ class Project(Base):
         DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
     )
 
+    standards: Mapped[List["Standard"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
     proposals: Mapped[List["Proposal"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
@@ -39,18 +42,34 @@ class Project(Base):
     roadmap_tasks: Mapped[List["RoadmapTask"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
-    background_tasks: Mapped[List["BackgroundTask"]] = relationship(
-        back_populates="project", cascade="all, delete-orphan"
-    )
 
 
 class Team(Base):
     __tablename__ = "teams"
 
-    id: Mapped[str] = mapped_column(String, primary_key=True)  # e.g., 'A', 'B'
+    id: Mapped[str] = mapped_column(String, primary_key=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     vote_weight: Mapped[int] = mapped_column(Integer, default=10)
     paradigm_specialty: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class Standard(Base):
+    __tablename__ = "standards"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        String, ForeignKey("projects.id"), nullable=False
+    )
+    category: Mapped[str] = mapped_column(String, default="general", nullable=False)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    rule: Mapped[str] = mapped_column(String, nullable=False)
+    severity: Mapped[str] = mapped_column(String, default="MUST", nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
+    )
+
+    project: Mapped["Project"] = relationship(back_populates="standards")
 
 
 class Proposal(Base):
@@ -62,16 +81,10 @@ class Proposal(Base):
     )
     topic: Mapped[str] = mapped_column(String, nullable=False)
     description: Mapped[str] = mapped_column(String, nullable=False)
-    options: Mapped[List[str]] = mapped_column(
-        JSON, nullable=False
-    )  # List of string options
+    options: Mapped[List[str]] = mapped_column(JSON, nullable=False)
     status: Mapped[str] = mapped_column(String, default="DELIBERATION_PENDING")
-    rationales: Mapped[List[Dict[str, Any]]] = mapped_column(
-        JSON, default=list
-    )  # List of deliberation dicts
-    votes: Mapped[List[Dict[str, Any]]] = mapped_column(
-        JSON, default=list
-    )  # List of votes cast
+    rationales: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list)
+    votes: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
     )
@@ -87,7 +100,7 @@ class Proposal(Base):
 class Decision(Base):
     __tablename__ = "decisions"
 
-    id: Mapped[str] = mapped_column(String, primary_key=True)  # e.g., 'DEC-001'
+    id: Mapped[str] = mapped_column(String, primary_key=True)
     project_id: Mapped[str] = mapped_column(
         String, ForeignKey("projects.id"), nullable=False
     )
@@ -107,7 +120,7 @@ class Decision(Base):
 class Alternative(Base):
     __tablename__ = "alternatives"
 
-    id: Mapped[str] = mapped_column(String, primary_key=True)  # e.g., 'ALT-001'
+    id: Mapped[str] = mapped_column(String, primary_key=True)
     decision_id: Mapped[str] = mapped_column(
         String, ForeignKey("decisions.id"), nullable=False
     )
@@ -121,7 +134,7 @@ class Alternative(Base):
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
-    id: Mapped[str] = mapped_column(String, primary_key=True)  # e.g., 'AUDIT-001'
+    id: Mapped[str] = mapped_column(String, primary_key=True)
     project_id: Mapped[str] = mapped_column(
         String, ForeignKey("projects.id"), nullable=False
     )
@@ -138,46 +151,16 @@ class AuditLog(Base):
 class RoadmapTask(Base):
     __tablename__ = "roadmap_tasks"
 
-    id: Mapped[str] = mapped_column(String, primary_key=True)  # e.g., 'P1-01'
+    id: Mapped[str] = mapped_column(String, primary_key=True)
     project_id: Mapped[str] = mapped_column(
         String, ForeignKey("projects.id"), primary_key=True
     )
     phase: Mapped[int] = mapped_column(Integer, nullable=False)
     task: Mapped[str] = mapped_column(String, nullable=False)
-    status: Mapped[str] = mapped_column(String, nullable=False)  # 'TODO', 'DONE'
-    notes: Mapped[str] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String, nullable=False)
+    notes: Mapped[str | None] = mapped_column(String, nullable=True)
 
     project: Mapped["Project"] = relationship(back_populates="roadmap_tasks")
-
-
-class BackgroundTask(Base):
-    __tablename__ = "background_tasks"
-
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    project_id: Mapped[str] = mapped_column(
-        String, ForeignKey("projects.id"), nullable=False
-    )
-    task_type: Mapped[str] = mapped_column(
-        String, nullable=False
-    )  # 'DELIBERATION', 'VOTING'
-    proposal_id: Mapped[str] = mapped_column(
-        String, ForeignKey("proposals.id"), nullable=False
-    )
-    status: Mapped[str] = mapped_column(
-        String, default="PENDING"
-    )  # 'PENDING', 'RUNNING', 'COMPLETED', 'FAILED'
-    error_message: Mapped[str] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime,
-        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
-        onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
-    )
-
-    project: Mapped["Project"] = relationship(back_populates="background_tasks")
-    proposal: Mapped["Proposal"] = relationship()
 
 
 class AuditDecision(Base):
@@ -188,9 +171,7 @@ class AuditDecision(Base):
     project_id: Mapped[str] = mapped_column(
         String, ForeignKey("projects.id"), primary_key=True
     )
-    status: Mapped[str] = mapped_column(
-        String, nullable=False
-    )  # 'FIXED', 'RESOLVED', 'PENDING'
+    status: Mapped[str] = mapped_column(String, nullable=False)
     re_audit_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str | None] = mapped_column(String, nullable=True)
 

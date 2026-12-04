@@ -1,24 +1,23 @@
 [project]
 name = "council-manager"
-version = "0.9.3"
-
-
-
-description = "Add your description here"
+version = "1.0.0"
+description = "Deterministic MCP governance server and Antigravity plugin for single-agent/multi-agent councils and DB-driven content standards."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "sqlalchemy>=2.0",
     "pydantic-settings>=2.0",
+    "mcp>=2.0",
+]
+
+[dependency-groups]
+dev = [
     "pytest>=8.0",
-    "google-genai>=0.1.1",
-    "fastapi>=0.100",
-    "uvicorn>=0.20",
-    "textual>=8.2.7",
 ]
 
 [project.scripts]
-council-manager = "council_manager.cli:main"
+council-manager-mcp = "council_manager.mcp_server:main"
+council-manager = "council_manager.mcp_server:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -1,48 +1,39 @@
-import tempfile
-from pathlib import Path
-from sqlalchemy import text
-from council_manager.db import db_manager, Project
+import pytest
+from sqlalchemy import select, text
+from council_manager.config import normalize_project_name
+from council_manager.db import Project, db_manager
 
-def test_project_isolation():
-    with tempfile.TemporaryDirectory() as dir1, tempfile.TemporaryDirectory() as dir2:
-        path1 = Path(dir1)
-        path2 = Path(dir2)
 
-        # Connect to db in first workspace
-        session1 = db_manager.get_session(path1)
-        
-        # Verify db file is created
-        db_file1 = db_manager.get_db_path(path1)
-        assert db_file1.exists()
+def test_project_isolation_and_list_projects():
+    with db_manager.session_scope("alpha-app") as s1:
+        s1.add(Project(id="alpha-app", name="Alpha App"))
 
-        # Insert a project in workspace 1
-        p1 = Project(id="project1", name="Project 1")
-        session1.add(p1)
-        session1.commit()
-        session1.close()
-
-        # Connect to db in second workspace
-        session2 = db_manager.get_session(path2)
-        db_file2 = db_manager.get_db_path(path2)
-        assert db_file2.exists()
-
-        # Verify project1 does NOT exist in workspace 2 (isolation check)
-        p_check = session2.query(Project).filter_by(id="project1").first()
+    with db_manager.session_scope("Beta Service") as s2:
+        p_check = s2.scalar(select(Project).where(Project.id == "alpha-app"))
         assert p_check is None
-        session2.close()
+        s2.add(Project(id="beta_service", name="Beta Service"))
 
-        # Release all connection file locks before exiting the TemporaryDirectory contexts
-        db_manager.close_all()
+    assert db_manager.list_projects() == ["alpha-app", "beta_service"]
+
+
+def test_session_scope_rollback_on_exception():
+    with pytest.raises(RuntimeError):
+        with db_manager.session_scope("rollback_proj") as session:
+            session.add(Project(id="rollback_proj", name="Should Rollback"))
+            raise RuntimeError("boom")
+
+    with db_manager.session_scope("rollback_proj") as session:
+        assert session.scalar(select(Project).where(Project.id == "rollback_proj")) is None
+
 
 def test_sqlite_wal_mode():
-    with tempfile.TemporaryDirectory() as tmpdir:
-        path = Path(tmpdir)
-        session = db_manager.get_session(path)
-        
-        # Execute raw query to verify journal_mode is WAL
+    with db_manager.session_scope("wal_proj") as session:
         result = session.execute(text("PRAGMA journal_mode")).scalar()
         assert result.lower() == "wal"
-        session.close()
 
-        # Release connection file locks
-        db_manager.close_all()
+
+def test_normalize_project_name():
+    assert normalize_project_name("My App!") == "my_app"
+    assert normalize_project_name("council-manager") == "council-manager"
+    with pytest.raises(ValueError):
+        normalize_project_name("!!!")
